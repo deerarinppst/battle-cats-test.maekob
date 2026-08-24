@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Battle Cats: ศึกแม่กบตรงมาตราและไม่ตรงมาตรา</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* Disable selection, context menu popup, and copy highlights */
+        * {
+            -webkit-touch-callout: none !important;
+            -webkit-user-select: none !important;
+            -khtml-user-select: none !important;
+            -moz-user-select: none !important;
+            -ms-user-select: none !important;
+            user-select: none !important;
+            touch-action: manipulation;
+            font-family: 'Sarabun', sans-serif;
+        }
+
+        /* Prevent image drag */
+        img, svg {
+            -webkit-user-drag: none;
+            user-drag: none;
+        }
+
+        /* Battle Cats UI Styling */
+        .bc-border {
+            border: 4px solid #1a1a1a;
+            box-shadow: 4px 4px 0px #1a1a1a;
+        }
+
+        .bc-border-sm {
+            border: 3px solid #1a1a1a;
+            box-shadow: 2px 2px 0px #1a1a1a;
+        }
+
+        .bc-btn {
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+
+        .bc-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px #1a1a1a;
+        }
+
+        /* Animations */
+        @keyframes catWalk {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-6px) rotate(3deg); }
+        }
+
+        @keyframes bossFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+
+        @keyframes laserBeam {
+            0% { width: 0%; opacity: 1; }
+            50% { width: 100%; opacity: 1; }
+            100% { width: 100%; opacity: 0; }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+
+        .animate-cat-walk {
+            animation: catWalk 0.4s infinite ease-in-out;
+        }
+
+        .animate-boss {
+            animation: bossFloat 2s infinite ease-in-out;
+        }
+
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* Custom scrollbar override for non-scrollable container */
+        body {
+            overflow: hidden;
+            touch-action: none;
+            background-color: #1e293b;
+        }
+    </style>
+</head>
+<body class="h-full w-full bg-slate-900 text-slate-800 flex flex-col justify-between overflow-hidden select-none p-1 sm:p-2" oncontextmenu="return false;" ondragstart="return false;" onselectstart="return false;">
+
+    <!-- Top Header Navigation -->
+    <header class="w-full bg-amber-400 bc-border rounded-xl p-2 flex items-center justify-between z-10 shrink-0">
+        <!-- Stage Title & Cat Icon -->
+        <div class="flex items-center space-x-2">
+            <div class="w-9 h-9 bg-white rounded-full bc-border-sm flex items-center justify-center font-black text-amber-600 text-lg">
+                🐱
+            </div>
+            <div>
+                <div class="text-xs font-bold text-amber-900 leading-none">THE BATTLE CATS</div>
+                <div id="stage-title" class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">ด่านที่ 1: แม่กบ ตรงมาตรา</div>
+            </div>
+        </div>
+
+        <!-- Stage Progress & Score -->
+        <div class="flex items-center space-x-2 sm:space-x-4">
+            <div class="bg-amber-100 px-2.5 py-1 rounded-lg bc-border-sm text-xs sm:text-sm font-bold flex items-center space-x-1">
+                <span>🍖 อาหารแมว:</span>
+                <span id="score-text" class="text-amber-700 font-extrabold">0</span>
+            </div>
+            
+            <button id="btn-review" class="bg-blue-500 hover:bg-blue-600 text-white font-bold px-2.5 py-1 rounded-lg bc-border-sm text-xs sm:text-sm bc-btn flex items-center space-x-1">
+                <i class="fa-solid fa-book-open"></i>
+                <span class="hidden sm:inline">คู่มือ</span>แม่กบ
+            </button>
+
+            <button id="btn-stage-select" class="bg-purple-500 hover:bg-purple-600 text-white font-bold px-2.5 py-1 rounded-lg bc-border-sm text-xs sm:text-sm bc-btn flex items-center space-x-1">
+                <i class="fa-solid fa-map"></i>
+                <span class="hidden sm:inline">เลือก</span>ด่าน
+            </button>
+        </div>
+    </header>
+
+    <!-- Middle Main Section: Battle Arena + Canvas Viewport -->
+    <main class="w-full flex-1 my-1.5 flex flex-col justify-between overflow-hidden relative">
+        
+        <!-- Battle Field Visual Canvas -->
+        <div id="battle-field" class="w-full h-2/5 min-h-[140px] max-h-[220px] bg-gradient-to-b from-sky-300 via-sky-200 to-emerald-300 rounded-xl bc-border relative overflow-hidden flex flex-col justify-between p-2">
+            
+            <!-- Cloud decorations -->
+            <div class="absolute top-2 left-6 text-white/70 text-2xl">☁️</div>
+            <div class="absolute top-4 right-20 text-white/60 text-xl">☁️</div>
+
+            <!-- Cannon Laser Visual Effect overlay -->
+            <div id="cannon-beam" class="hidden absolute top-1/2 left-0 h-10 bg-gradient-to-r from-yellow-300 via-amber-400 to-red-500 z-20 shadow-[0_0_20px_rgba(255,215,0,0.9)] opacity-90"></div>
+
+            <!-- Top Battle Stats Bar -->
+            <div class="w-full flex justify-between items-start z-10 px-1">
+                <!-- Cat Base Health -->
+                <div class="w-5/12 max-w-[180px]">
+                    <div class="flex justify-between items-center text-[10px] sm:text-xs font-black text-slate-800 mb-0.5">
+                        <span>🏰 ฐานทัพแมว</span>
+                        <span id="cat-hp-text">100%</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full p-0.5 bc-border-sm">
+                        <div id="cat-hp-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 100%;"></div>
+                    </div>
+                </div>
+
+                <!-- Cannon Battery Meter -->
+                <div class="flex flex-col items-center">
+                    <div class="text-[10px] font-extrabold text-amber-900 bg-amber-200 px-2 py-0.5 rounded-full bc-border-sm">
+                        ⚡ ปืนใหญ่แมว: <span id="cannon-percent">0%</span>
+                    </div>
+                </div>
+
+                <!-- Enemy Base Health -->
+                <div class="w-5/12 max-w-[180px]">
+                    <div class="flex justify-between items-center text-[10px] sm:text-xs font-black text-red-900 mb-0.5">
+                        <span id="boss-name">👾 ป้อมกบปีศาจ</span>
+                        <span id="enemy-hp-text">100%</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full p-0.5 bc-border-sm">
+                        <div id="enemy-hp-bar" class="h-full bg-red-500 rounded-full transition-all duration-300" style="width: 100%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Battle Scene Entities Floor -->
+            <div class="w-full flex justify-between items-end relative z-10 h-24 pb-1 px-3">
+                <!-- Cat Tower Left -->
+                <div class="relative flex flex-col items-center z-10">
+                    <div id="cat-castle" class="text-3xl sm:text-4xl drop-shadow-md mb-1 leading-none">🏰</div>
+                    <div class="text-[10px] font-black bg-amber-300 px-1.5 py-0.5 rounded border border-black shadow-sm shrink-0">CAT BASE</div>
+                </div>
+
+                <!-- Walking Cats Container -->
+                <div id="cat-army-container" class="absolute left-16 right-16 bottom-1 h-14 flex items-end justify-start overflow-hidden pointer-events-none z-0">
+                    <!-- Dynamic Cat sprites inserted here -->
+                </div>
+
+                <!-- Enemy Castle / Boss Right -->
+                <div class="relative flex flex-col items-center z-10">
+                    <div id="enemy-boss" class="text-3xl sm:text-4xl animate-boss drop-shadow-md mb-1 leading-none">🐸</div>
+                    <div id="boss-label" class="text-[10px] font-black bg-red-300 px-1.5 py-0.5 rounded border border-black shadow-sm shrink-0">แม่กบ BOSS</div>
+                </div>
+            </div>
+
+            <!-- Field Ground Floor -->
+            <div class="absolute bottom-0 left-0 right-0 h-3 bg-emerald-600 border-t-2 border-emerald-800 z-0"></div>
+        </div>
+
+        <!-- Question Card & Answer Choices Zone -->
+        <div class="w-full flex-1 mt-1.5 flex flex-col justify-between bg-amber-50 rounded-xl bc-border p-2.5 relative">
+            
+            <!-- Question Counter & Combo Indicator Bar -->
+            <div class="flex justify-between items-center mb-1">
+                <div class="flex items-center space-x-1">
+                    <span class="text-xs font-extrabold text-slate-700 bg-amber-200 px-2 py-0.5 rounded-md bc-border-sm">
+                        ข้อที่ <span id="current-q-num" class="text-amber-800 font-black">1</span> / 10
+                    </span>
+                    <span id="stage-badge" class="text-[11px] font-bold text-white bg-indigo-600 px-2 py-0.5 rounded-md bc-border-sm">
+                        ตรงมาตรา (บ)
+                    </span>
+                </div>
+
+                <!-- Question Progress dots -->
+                <div id="progress-dots" class="flex space-x-1">
+                    <!-- 10 dots generated in JS -->
+                </div>
+            </div>
+
+            <!-- Main Question Box -->
+            <div class="bg-white rounded-xl bc-border p-3 flex-1 flex flex-col justify-center items-center text-center my-1 relative min-h-[70px]">
+                <div id="question-text" class="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">
+                    คำถามกำลังโหลด...
+                </div>
+                <!-- Feedback Toast Badge inside Question Box -->
+                <div id="feedback-badge" class="hidden absolute -bottom-3 bg-emerald-500 text-white font-black text-xs px-3 py-1 rounded-full bc-border-sm shadow-md animate-bounce">
+                    ถูกต้อง! +20 อาหารแมว
+                </div>
+            </div>
+
+            <!-- Answer Choice Buttons Grid (2x2) -->
+            <div id="choices-container" class="grid grid-cols-2 gap-2 mt-2">
+                <button class="choice-btn bg-white hover:bg-amber-100 active:bg-amber-200 text-slate-800 font-bold text-sm sm:text-base py-2 px-3 rounded-xl bc-border bc-btn flex items-center justify-start space-x-2">
+                    <span class="w-6 h-6 rounded-full bg-amber-300 bc-border-sm flex items-center justify-center text-xs font-black">ก</span>
+                    <span class="choice-text truncate">ตัวเลือก 1</span>
+                </button>
+                <button class="choice-btn bg-white hover:bg-amber-100 active:bg-amber-200 text-slate-800 font-bold text-sm sm:text-base py-2 px-3 rounded-xl bc-border bc-btn flex items-center justify-start space-x-2">
+                    <span class="w-6 h-6 rounded-full bg-amber-300 bc-border-sm flex items-center justify-center text-xs font-black">ข</span>
+                    <span class="choice-text truncate">ตัวเลือก 2</span>
+                </button>
+                <button class="choice-btn bg-white hover:bg-amber-100 active:bg-amber-200 text-slate-800 font-bold text-sm sm:text-base py-2 px-3 rounded-xl bc-border bc-btn flex items-center justify-start space-x-2">
+                    <span class="w-6 h-6 rounded-full bg-amber-300 bc-border-sm flex items-center justify-center text-xs font-black">ค</span>
+                    <span class="choice-text truncate">ตัวเลือก 3</span>
+                </button>
+                <button class="choice-btn bg-white hover:bg-amber-100 active:bg-amber-200 text-slate-800 font-bold text-sm sm:text-base py-2 px-3 rounded-xl bc-border bc-btn flex items-center justify-start space-x-2">
+                    <span class="w-6 h-6 rounded-full bg-amber-300 bc-border-sm flex items-center justify-center text-xs font-black">ง</span>
+                    <span class="choice-text truncate">ตัวเลือก 4</span>
+                </button>
+            </div>
+
+            <!-- Next Question / Explanation Footer Bar -->
+            <div id="explanation-bar" class="hidden mt-2 p-2 bg-blue-100 rounded-lg bc-border-sm flex items-center justify-between text-xs sm:text-sm font-bold text-blue-900">
+                <div id="explanation-text" class="truncate mr-2">คำอธิบายความรู้...</div>
+                <button id="btn-next-q" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1 rounded-lg bc-border-sm bc-btn shrink-0 font-extrabold">
+                    ข้อถัดไป ➔
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+
+    <!-- 1. Modal: Review Cheat Sheet (คู่มือแม่กบ) -->
+    <div id="modal-review" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-amber-50 w-full max-w-2xl sm:max-w-3xl rounded-2xl bc-border flex flex-col max-h-[95vh] overflow-hidden shadow-2xl">
+            <!-- Modal Header -->
+            <div class="bg-amber-400 p-3 sm:p-4 bc-border-sm flex justify-between items-center">
+                <div class="flex items-center space-x-2 sm:space-x-3">
+                    <span class="text-3xl sm:text-4xl">📖</span>
+                    <div>
+                        <h2 class="text-lg sm:text-2xl font-black text-slate-900 leading-tight">คลังความรู้ "แม่กบ" (The Battle Cats Guide)</h2>
+                        <p class="text-xs sm:text-sm font-bold text-amber-950">สรุปหลักภาษาไทย เรื่องตัวสะกดแม่กบ</p>
+                    </div>
+                </div>
+                <button id="close-review" class="w-9 h-9 sm:w-10 sm:h-10 bg-red-500 hover:bg-red-600 text-white rounded-full bc-border-sm font-black text-lg sm:text-xl flex items-center justify-center bc-btn shrink-0">✕</button>
+            </div>
+
+            <!-- Modal Content Body -->
+            <div class="p-3 sm:p-5 overflow-y-auto space-y-4 text-sm sm:text-base text-slate-800">
+                
+                <!-- Rule 1: Direct -->
+                <div class="bg-white p-3.5 sm:p-4 rounded-xl bc-border-sm border-l-8 border-l-emerald-500 shadow-sm">
+                    <div class="font-extrabold text-emerald-800 text-base sm:text-xl flex items-center space-x-2">
+                        <span>✅ 1. แม่กบ "ตรงมาตรา"</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-700 font-bold mt-1.5 leading-relaxed">
+                        คือคำที่มีพยัญชนะ <span class="text-red-600 font-black text-sm sm:text-lg bg-red-50 px-1.5 py-0.5 rounded border border-red-200">"บ"</span> เป็นตัวสะกดเพียงตัวเดียว และออกเสียง /บ/ ตรงตัว!
+                    </p>
+                    <div class="mt-2.5 bg-emerald-50 p-2.5 sm:p-3 rounded-lg text-xs sm:text-sm font-bold text-emerald-900 flex flex-wrap gap-2">
+                        <span class="bg-white px-2.5 py-1 rounded-md border-2 border-emerald-400 shadow-xs">ดาบ</span>
+                        <span class="bg-white px-2.5 py-1 rounded-md border-2 border-emerald-400 shadow-xs">กะพริบ</span>
+                        <span class="bg-white px-2.5 py-1 rounded-md border-2 border-emerald-400 shadow-xs">ตบมือ</span>
+                        <span class="bg-white px-2.5 py-1 rounded-md border-2 border-emerald-400 shadow-xs">แอบ</span>
+                        <span class="bg-white px-2.5 py-1 rounded-md border-2 border-emerald-400 shadow-xs">ชอบ</span>
+                        <span class="bg-white px-2.5 py-1 rounded-md border-2 border-emerald-400 shadow-xs">ตะเกียบ</span>
+                    </div>
+                </div>
+
+                <!-- Rule 2: Indirect -->
+                <div class="bg-white p-3.5 sm:p-4 rounded-xl bc-border-sm border-l-8 border-l-amber-500 shadow-sm">
+                    <div class="font-extrabold text-amber-800 text-base sm:text-xl flex items-center space-x-2">
+                        <span>⭐ 2. แม่กบ "ไม่ตรงมาตรา" (สะกดด้วย ป, พ, ฟ, ภ)</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-700 font-bold mt-1.5 leading-relaxed">
+                        คือคำที่สะกดด้วยพยัญชนะ <span class="text-amber-800 font-extrabold bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">4 ตัวนี้ (ป, พ, ฟ, ภ)</span> แต่อ่านออกเสียงเหมือนสะกดด้วย <span class="text-red-600 font-black text-sm sm:text-base">"บ"</span>
+                    </p>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 text-xs sm:text-sm">
+                        <div class="bg-amber-100/80 p-2.5 rounded-lg border-2 border-amber-300">
+                            <span class="font-black text-amber-950 text-sm sm:text-base">🔹 สะกดด้วย ป:</span>
+                            <div class="font-bold text-slate-800 mt-1 text-xs sm:text-sm">บาป, รูป, สรุป, ทวีป, บุปผา</div>
+                        </div>
+                        <div class="bg-amber-100/80 p-2.5 rounded-lg border-2 border-amber-300">
+                            <span class="font-black text-amber-950 text-sm sm:text-base">🔹 สะกดด้วย พ:</span>
+                            <div class="font-bold text-slate-800 mt-1 text-xs sm:text-sm">ภาพ, เคารพ, ศพ, สุภาพ, อาชีพ</div>
+                        </div>
+                        <div class="bg-amber-100/80 p-2.5 rounded-lg border-2 border-amber-300">
+                            <span class="font-black text-amber-950 text-sm sm:text-base">🔹 สะกดด้วย ฟ:</span>
+                            <div class="font-bold text-slate-800 mt-1 text-xs sm:text-sm">กราฟ, ยีราฟ, เสิร์ฟ, บุฟเฟต์</div>
+                        </div>
+                        <div class="bg-amber-100/80 p-2.5 rounded-lg border-2 border-amber-300">
+                            <span class="font-black text-amber-950 text-sm sm:text-base">🔹 สะกดด้วย ภ:</span>
+                            <div class="font-bold text-slate-800 mt-1 text-xs sm:text-sm">โลภ, ลาภ, ภพ, ปรารภ</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Memory Trick -->
+                <div class="bg-purple-100 p-3 sm:p-4 rounded-xl bc-border-sm text-center border-2 border-purple-300">
+                    <div class="font-black text-purple-950 text-xs sm:text-sm">💡 คาถาจำแม่กบ (5 พยัญชนะศักดิ์สิทธิ์)</div>
+                    <div class="text-base sm:text-xl font-black text-purple-700 my-1">"บ - ป - พ - ฟ - ภ" 🐱⚡</div>
+                    <div class="text-xs sm:text-sm font-extrabold text-purple-900">ท่องว่า: <span class="bg-white px-2 py-0.5 rounded border border-purple-300">"ใบ ปอ พก ฟาง ภิกษุ"</span> ออกเสียงเป็น /บ/ ทั้งหมด!</div>
+                </div>
+
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="bg-amber-200 p-3 bc-border-sm text-center shrink-0">
+                <button id="btn-start-review-game" class="w-full bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-black py-2.5 sm:py-3 rounded-xl bc-border-sm bc-btn text-base sm:text-lg shadow-md">
+                    พร้อมแล้ว! ออกไปลุยศึกแม่กบ ⚔️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Modal: Stage Selection (เลือกด่าน 6 ด่าน) -->
+    <div id="modal-stage" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-3">
+        <div class="bg-amber-50 w-full max-w-lg rounded-2xl bc-border flex flex-col max-h-[92vh] overflow-hidden">
+            <div class="bg-purple-500 p-3 bc-border-sm flex justify-between items-center text-white">
+                <div class="flex items-center space-x-2">
+                    <span class="text-2xl">🗺️</span>
+                    <h2 class="text-lg font-black">แผนที่ด่าน Battle Cats (6 ด่าน)</h2>
+                </div>
+                <button id="close-stage" class="w-8 h-8 bg-red-500 text-white rounded-full bc-border-sm font-black flex items-center justify-center bc-btn">✕</button>
+            </div>
+
+            <div class="p-3 overflow-y-auto space-y-2">
+                <!-- Stage Buttons Item 1-6 -->
+                <div id="stage-list-container" class="grid grid-cols-1 gap-2">
+                    <!-- Dynamic stage items generated in JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Modal: Stage Clear / Victory / Defeat -->
+    <div id="modal-result" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-3">
+        <div class="bg-amber-100 w-full max-w-sm rounded-2xl bc-border p-4 text-center flex flex-col items-center animate-bounce-in">
+            <div id="result-icon" class="text-6xl mb-2">🏆</div>
+            <h2 id="result-title" class="text-2xl font-black text-amber-900">ชัยชนะอย่างยิ่งใหญ่!</h2>
+            <p id="result-subtitle" class="text-sm font-bold text-slate-700 mt-1">คุณพิชิตด่านแม่กบสำเร็จ!</p>
+
+            <!-- Stars Rating -->
+            <div id="result-stars" class="flex justify-center space-x-2 text-3xl my-3">
+                <span>⭐</span><span>⭐</span><span>⭐</span>
+            </div>
+
+            <!-- Stats Box -->
+            <div class="w-full bg-white p-3 rounded-xl bc-border-sm mb-4 text-left text-xs sm:text-sm font-bold space-y-1">
+                <div class="flex justify-between">
+                    <span>คะแนนที่ได้:</span>
+                    <span id="res-score" class="text-amber-700 font-black">10/10</span>
+                </div>
+                <div class="flex justify-between">
+                    <span>อาหารแมวสะสม:</span>
+                    <span id="res-coins" class="text-emerald-600 font-black">+200 🍖</span>
+                </div>
+                <div class="flex justify-between">
+                    <span>ความแม่นยำ:</span>
+                    <span id="res-accuracy" class="text-blue-600 font-black">100%</span>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="w-full space-y-2">
+                <button id="btn-next-stage" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-black py-2.5 rounded-xl bc-border-sm bc-btn text-sm">
+                    เข้าสู่ด่านถัดไป ➔
+                </button>
+                <button id="btn-retry-stage" class="w-full bg-amber-400 hover:bg-amber-500 text-slate-900 font-black py-2 rounded-xl bc-border-sm bc-btn text-sm">
+                    🔄 เล่นอีกครั้ง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* Web Audio API Sound Synthesizer (No external audio files needed) */
+        let audioCtx = null;
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        // Resume Audio Context on any user tap/click
+        document.addEventListener('pointerdown', () => getAudioContext(), { passive: true });
+
+        // Cheerful victory sound (C5-E5-G5-C6 synth arpeggio)
+        function playCorrectSound() {
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    
+                    gain.gain.setValueAtTime(0.18, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.25);
+                    
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.25);
+                });
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // Punchy attack impact sound when cat hits boss
+        function playAttackSound() {
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.15);
+                
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // Cat laser cannon blast sound
+        function playCannonSound() {
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(900, now);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.45);
+                
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                
+                osc.start(now);
+                osc.stop(now + 0.45);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // Low thud sound for wrong answer / boss counter-attack
+        function playWrongSound() {
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.setValueAtTime(100, now + 0.08);
+                
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                
+                osc.start(now);
+                osc.stop(now + 0.22);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        /* -------------------------------------------------------------
+           BATTLE CATS MAE KOP QUESTION DATABASE (6 Stages x 10 Questions)
+           ------------------------------------------------------------- */
+        const STAGES_DATA = [
+            {
+                id: 1,
+                title: "ด่าน 1: แม่กบ ตรงมาตรา (พื้นฐาน)",
+                subtitle: "สะกดด้วยพยัญชนะ 'บ' ตรงตัว",
+                boss: "เจ้ากบ บ.ใบไม้",
+                bossEmoji: "🐸",
+                questions: [
+                    { q: "คำใดอยู่ใน 'แม่กบ' และสะกดตรงมาตรา?", choices: ["ดาบ", "ดาว", "ดำ", "ดอน"], ans: 0, exp: "'ดาบ' สะกดด้วย บ ตรงตามแม่กบ" },
+                    { q: "คำว่า 'กะพริบ' สะกดตรงตามแม่กบด้วยพยัญชนะตัวใด?", choices: ["บ", "ป", "พ", "ภ"], ans: 0, exp: "'กะพริบ' สะกดด้วย บ" },
+                    { q: "คำในข้อใดสะกดด้วย แม่กบ ตรงมาตรา ทุกคำ?", choices: ["จูบ - แอบ", "ลาภ - บาป", "กราฟ - ภาพ", "ดาบ - สรุป"], ans: 0, exp: "'จูบ' และ 'แอบ' สะกดด้วย บ ทั้งสองคำ" },
+                    { q: "ประโยค 'นกบินกลับรัง' คำใดผสมด้วยแม่กบ?", choices: ["กลับ", "นก", "บิน", "รัง"], ans: 0, exp: "'กลับ' สะกดด้วย บ อยู่ในแม่กบ" },
+                    { q: "ข้อใด ไม่ใช่ คำในแม่กบ?", choices: ["ดับ", "พับ", "รับ", "รำ"], ans: 3, exp: "'รำ' เป็นสระอำ ไม่มีตัวสะกด" },
+                    { q: "คำว่า 'ตอบรับ' มีคำแม่กบตรงมาตรกี่คำ?", choices: ["2 คำ", "1 คำ", "0 คำ", "3 คำ"], ans: 0, exp: "'ตอบ' และ 'รับ' สะกดด้วย บ ทั้งคู่" },
+                    { q: "พยัญชนะที่เป็นตัวสะกด 'ตรงมาตรา' ของแม่กบ คือตัวใด?", choices: ["บ", "ป", "พ", "ฟ"], ans: 0, exp: "'บ' คือตัวสะกดตรงมาตราเดียวของแม่กบ" },
+                    { q: "คำว่า 'ซุบซิบ' สะกดตรงตามแม่กบด้วยตัวอะไร?", choices: ["บ", "ป", "พ", "ฟ"], ans: 0, exp: "'ซุบซิบ' สะกดด้วย บ ทั้งสองพยางค์" },
+                    { q: "ข้อใดมีคำแม่กบตรงมาตรามากที่สุด?", choices: ["จับลิงใส่กรง", "ตบมือแอบมอง", "พกดาบไปเดิน", "บินไปในอากาศ"], ans: 1, exp: "'ตบ' และ 'แอบ' มี 2 คำแม่กบ" },
+                    { q: "คำว่า 'ตะเกียบ' มีตัวสะกดตรงมาตราคือตัวใด?", choices: ["บ", "ป", "พ", "ก"], ans: 0, exp: "'ตะเกียบ' สะกดด้วย บ" }
+                ]
+            },
+            {
+                id: 2,
+                title: "ด่าน 2: แม่กบ ตรงมาตรา (ขั้นพัฒนา)",
+                subtitle: "ท้าทายประโยคและคำ 2 พยางค์สะกด บ",
+                boss: "ป้อมค่ายกบ บ.ใบไม้",
+                bossEmoji: "🏰",
+                questions: [
+                    { q: "ข้อใดคือคำแม่กบตรงมาตรา 2 พยางค์?", choices: ["รอบคอบ", "เคารพ", "ลิปสติก", "ยีราฟ"], ans: 0, exp: "'รอบคอบ' สะกดด้วย บ ทั้งสองพยางค์" },
+                    { q: "คำว่า 'ตระกูล' กับ 'กะพริบ' คำไหนมีตัวสะกดแม่กบ?", choices: ["กะพริบ", "ตระกูล", "ทั้งสองคำ", "ไม่มีเลย"], ans: 0, exp: "'กะพริบ' สะกดด้วย บ ส่วน ตระกูล เป็นแม่กน" },
+                    { q: "คำว่า 'ทับทิม' พยางค์ใดเป็นแม่กบตรงมาตรา?", choices: ["ทับ", "ทิม", "ทั้งสองพยางค์", "ไม่มี"], ans: 0, exp: "'ทับ' สะกดด้วย บ (ส่วน ทิม เป็นแม่กม)" },
+                    { q: "คำใดเขียนถูกต้องและเป็นแม่กบตรงมาตรา?", choices: ["ตะเกียบ", "ลิบตา", "กราฟฟิก", "บุฟเฟ่"], ans: 0, exp: "'ตะเกียบ' เขียนถูกและสะกดด้วย บ" },
+                    { q: "ข้อใดมีคำแม่กบตรงมาตราสะกดด้วย บ?", choices: ["ตะขบ", "เคารพ", "สรุป", "ยีราฟ"], ans: 0, exp: "'ตะขบ' สะกดด้วย บ" },
+                    { q: "ประโยค 'น้องชอบกินตับไก่' มีคำแม่กบตรงมาตรกี่คำ?", choices: ["2 คำ (ชอบ, ตับ)", "1 คำ", "3 คำ", "0 คำ"], ans: 0, exp: "'ชอบ' และ 'ตับ' สะกดด้วย บ" },
+                    { q: "คำว่า 'กวาดบ้าน หลับตา แอบมอง' มีคำแม่กบตรงมาตรกี่คำ?", choices: ["2 คำ (หลับ, แอบ)", "1 คำ", "3 คำ", "0 คำ"], ans: 0, exp: "'หลับ' และ 'แอบ' สะกดด้วย บ" },
+                    { q: "ข้อใด ไม่มี คำแม่กบตรงมาตราเลย?", choices: ["นกบินชนต้นไม้", "ตบมือดังๆ", "ชอบกินขนม", "พับกระดาษ"], ans: 0, exp: "นกบินชนต้นไม้ ไม่มีตัวสะกด บ" },
+                    { q: "คำใดสะกดด้วย บ และหมายถึง อาวุธมีคม?", choices: ["ดาบ", "บาป", "กราฟ", "ลาภ"], ans: 0, exp: "'ดาบ' สะกดด้วย บ หมายถึงอาวุธ" },
+                    { q: "คำว่า 'กริบ' ในคำว่า 'เงียบกริบ' อยู่ในแม่ใด?", choices: ["แม่กบ", "แม่กม", "แม่กง", "แม่กน"], ans: 0, exp: "'กริบ' สะกดด้วย บ อยู่ในแม่กบ" }
+                ]
+            },
+            {
+                id: 3,
+                title: "ด่าน 3: แม่กบ ไม่ตรงมาตรา (ตัวสะกด ป และ พ)",
+                subtitle: "เรียนรู้พยัญชนะ ป และ พ ออกเสียง /บ/",
+                boss: "เจ้ากบปีศาจ ป.ปลา & พ.พาน",
+                bossEmoji: "👺",
+                questions: [
+                    { q: "พยัญชนะ ป และ พ เมื่อเป็นตัวสะกด ออกเสียงเหมือนตัวใด?", choices: ["บ", "ก", "ด", "น"], ans: 0, exp: "ป และ พ อยู่ในแม่กบ ออกเสียงเหมือน บ" },
+                    { q: "คำว่า 'บาป' สะกดด้วย ป จัดเป็นแม่กบประเภทใด?", choices: ["ไม่ตรงมาตรา", "ตรงมาตรา", "แม่กด", "แม่กง"], ans: 0, exp: "สะกดด้วย ป เป็นแม่กบแบบไม่ตรงมาตรา" },
+                    { q: "คำว่า 'ภาพ' มีตัวสะกดคือ พ อยู่ในแม่สะกดใด?", choices: ["แม่กบ (ไม่ตรงมาตรา)", "แม่กด", "แม่กง", "แม่กน"], ans: 0, exp: "'ภาพ' สะกดด้วย พ อยู่ในแม่กบ" },
+                    { q: "ข้อใดเป็นคำแม่กบไม่ตรงมาตราที่สะกดด้วย 'ป'?", choices: ["รูปภาพ", "ตะเกียบ", "กราฟ", "ลาภ"], ans: 0, exp: "'รูป' ใน รูปภาพ สะกดด้วย ป" },
+                    { q: "คำว่า 'เคารพ' มีตัวสะกด พ อยู่ในแม่ใด?", choices: ["แม่กบ", "แม่กด", "แม่กม", "แม่กน"], ans: 0, exp: "'เคารพ' สะกดด้วย พ ออกเสียง /บ/ แม่กบ" },
+                    { q: "ข้อใดคือคำแม่กบที่สะกดด้วย 'พ'?", choices: ["สุภาพ", "สรุป", "ทวีป", "กราฟ"], ans: 0, exp: "'สุภาพ' สะกดด้วย พ" },
+                    { q: "คำว่า 'สรุป' มีตัวสะกดคือตัวใด และอยู่ในแม่ใด?", choices: ["ป (แม่กบ)", "ป (แม่กด)", "ร (แม่กน)", "ส (แม่กบ)"], ans: 0, exp: "'สรุป' สะกดด้วย ป อยู่ในแม่กบ" },
+                    { q: "ข้อใดมีคำแม่กบไม่ตรงมาตรา (ป, พ) ทั้งสองคำ?", choices: ["บาป - อาชีพ", "ดาบ - ภาพ", "ตับ - เคารพ", "ชอบ - สรุป"], ans: 0, exp: "'บาป' (ป) และ 'อาชีพ' (พ) ไม่ตรงมาตราทั้งคู่" },
+                    { q: "คำว่า 'ทวีป' สะกดด้วย ป ออกเสียงตัวสะกดเป็นเสียงใด?", choices: ["เสียง บ", "เสียง ป", "เสียง พ", "เสียง ด"], ans: 0, exp: "สะกดด้วย ป แต่ออกเสียง บ" },
+                    { q: "คำว่า 'อพยพ' พยางค์สุดท้ายเป็นแม่กบไม่ตรงมาตราเพราะสะกดด้วยอะไร?", choices: ["พ", "ย", "อ", "บ"], ans: 0, exp: "พยางค์ ยพ สะกดด้วย พ" }
+                ]
+            },
+            {
+                id: 4,
+                title: "ด่าน 4: แม่กบ ไม่ตรงมาตรา (ตัวสะกด ฟ และ ภ)",
+                subtitle: "เรียนรู้พยัญชนะ ฟ และ ภ ออกเสียง /บ/",
+                boss: "เจ้ากบฟันยื่น ฟ.ฟัน & ภ.สำเภา",
+                bossEmoji: "👹",
+                questions: [
+                    { q: "ตัวสะกด ฟ และ ภ จัดอยู่ในแม่สะกดใด?", choices: ["แม่กบ (ไม่ตรงมาตรา)", "แม่กด", "แม่กง", "แม่กน"], ans: 0, exp: "ฟ และ ภ เป็นตัวสะกดในแม่กบ" },
+                    { q: "คำว่า 'ยีราฟ' มีตัวสะกดคือ ฟ ออกเสียงเหมือนสะกดด้วยตัวอะไร?", choices: ["บ", "ฟ", "ด", "ก"], ans: 0, exp: "'ยีราฟ' ออกเสียงเหมือน ยี-ราบ (เสียง บ)" },
+                    { q: "คำว่า 'โลภ' สะกดด้วยตัวอะไร และเป็นแม่ใด?", choices: ["ภ (แม่กบ)", "ภ (แม่กด)", "พ (แม่กบ)", "บ (แม่กบ)"], ans: 0, exp: "'โลภ' สะกดด้วย ภ อยู่ในแม่กบ" },
+                    { q: "ข้อใดเป็นคำแม่กบสะกดด้วย 'ฟ'?", choices: ["กราฟ", "บาป", "ภาพ", "ลาภ"], ans: 0, exp: "'กราฟ' สะกดด้วย ฟ" },
+                    { q: "คำว่า 'โชคลาภ' คำว่า 'ลาภ' อยู่ในแม่ใด?", choices: ["แม่กบ", "แม่กม", "แม่กง", "แม่กด"], ans: 0, exp: "'ลาภ' สะกดด้วย ภ อยู่ในแม่กบ" },
+                    { q: "คำว่า 'เสิร์ฟ' อ่านออกเสียงตัวสะกดเหมือนคำใด?", choices: ["เติบ", "เสริฐ", "เสิน", "เสด"], ans: 0, exp: "'เสิร์ฟ' สะกดด้วย ฟ ออกเสียงเหมือน บ (เสิบ)" },
+                    { q: "คำว่า 'ปรารภ' สะกดด้วย ภ ออกเสียงแม่ใด?", choices: ["แม่กบ", "แม่กด", "แม่กน", "แม่กม"], ans: 0, exp: "'ปรารภ' ออกเสียง ปรา-รบ (แม่กบ)" },
+                    { q: "ข้อใดมีคำสะกดด้วย 'ฟ' ที่อยู่ในแม่กบ?", choices: ["บุฟเฟต์", "ฟุตบอล", "แฟน", "ไฟฟ้า"], ans: 0, exp: "'บุฟเฟต์' คำว่า บุฟ สะกดด้วย ฟ" },
+                    { q: "คำในข้อใดเป็นแม่กบไม่ตรงมาตราสะกดด้วย 'ภ'?", choices: ["ภพ", "ภาพ", "บาป", "กราฟ"], ans: 0, exp: "'ภพ' สะกดด้วย ภ" },
+                    { q: "พยัญชนะคู่ใดอยู่ในแม่กบไม่ตรงมาตราทั้งหมด?", choices: ["ฟ, ภ", "บ, ป", "ด, ต", "น, ณ"], ans: 0, exp: "ฟ และ ภ เป็นตัวสะกดไม่ตรงมาตราของแม่กบ" }
+                ]
+            },
+            {
+                id: 5,
+                title: "ด่าน 5: มหาลัยแมว (จำแนก ตรง & ไม่ตรงมาตรา)",
+                subtitle: "ตะลุยโจทย์ผสมผสาน บ, ป, พ, ฟ, ภ",
+                boss: "ด็อกเตอร์กบ แม่กบรวมมิตร",
+                bossEmoji: "🧙‍♂️",
+                questions: [
+                    { q: "พยัญชนะในข้อใด ไม่ใช่ ตัวสะกดในแม่กบ?", choices: ["ค", "ป", "พ", "ภ"], ans: 0, exp: "ค อยู่ในแม่กอก หรือ แม่ก๊ก (แม่กกา/แม่กน)" },
+                    { q: "คำว่า 'ดาบ, บาป, ภาพ, กราฟ, ลาภ' มีสิ่งใดเหมือนกัน?", choices: ["ออกเสียงตัวสะกดเหมือน บ (แม่กบ)", "สะกดด้วย บ เหมือนกัน", "เป็นคำ 2 พยางค์", "อยู่ในแม่กด"], ans: 0, exp: "ทุกคำอยู่ในแม่กบ ออกเสียงเป็น /บ/" },
+                    { q: "ข้อใดจำแนกประเภทแม่กบ ได้ถูกต้อง?", choices: ["ตรง: บ / ไม่ตรง: ป, พ, ฟ, ภ", "ตรง: ป / ไม่ตรง: บ, พ, ฟ, ภ", "ตรง: พ / ไม่ตรง: บ, ป, ฟ, ภ", "ทุกตัวตรงมาตรา"], ans: 0, exp: "ตรงมาตรามีเพียง บ ตัวเดียว" },
+                    { q: "คำใดอยู่ในแม่กบ 'ตรงมาตรา' แตกต่างจากข้ออื่น?", choices: ["กริบ", "บาป", "ภาพ", "กราฟ"], ans: 0, exp: "'กริบ' สะกดด้วย บ ตรงมาตรา ส่วนข้ออื่นไม่ตรง" },
+                    { q: "คำว่า 'สัปดาห์' พยางค์แรกอ่านออกเสียงตัวสะกดในแม่ใด?", choices: ["แม่กบ", "แม่กด", "แม่กน", "แม่กง"], ans: 0, exp: "'สัป' สะกดด้วย ป อ่านเหมือน สับ (แม่กบ)" },
+                    { q: "ประโยค 'คุณครูถ่ายภาพยีราฟ' มีคำแม่กบกี่คำ?", choices: ["2 คำ (ภาพ, ยีราฟ)", "1 คำ", "3 คำ", "0 คำ"], ans: 0, exp: "'ภาพ' (พ) และ 'ยีราฟ' (ฟ) เป็นคำแม่กบ" },
+                    { q: "ข้อใดมีคำแม่กบไม่ตรงมาตรา 2 คำ?", choices: ["เคารพรูปภาพ", "ตบมือแอบมอง", "ดาบคมกริบ", "พับกระดาษ"], ans: 0, exp: "'เคารพ' (พ) และ 'รูปภาพ' (ป, พ)" },
+                    { q: "คำว่า 'ไมโครโฟน' กับ 'ลิปสติก' คำไหนมีแม่กบ?", choices: ["ลิปสติก", "ไมโครโฟน", "ทั้งสองคำ", "ไม่มีเลย"], ans: 0, exp: "'ลิป' ใน ลิปสติก สะกดด้วย ป (แม่กบ)" },
+                    { q: "คำว่า 'ปรารภ' อ่านออกเสียงอย่างไร?", choices: ["ปรา-รบ", "ปรา-รด", "ปรา-รภ", "ปราร-ภะ"], ans: 0, exp: "'ปรารภ' อ่านว่า ปรา-รบ ตัว ภ ออกเสียง บ" },
+                    { q: "ข้อใดคือพยัญชนะตัวสะกดแม่กบทั้งหมด 5 ตัว?", choices: ["บ, ป, พ, ฟ, ภ", "บ, ป, พ, ฟ, ม", "บ, ด, ต, ถ, ท", "ก, ข, ค, ฆ, บ"], ans: 0, exp: "แม่กบมี 5 ตัวสะกดคือ บ, ป, พ, ฟ, ภ" }
+                ]
+            },
+            {
+                id: 6,
+                title: "ด่าน 6: บอสใหญ่ แม่กบ (ศึกตัดสินสุดท้าทาย)",
+                subtitle: "พิชิตจักรพรรดิกบผู้ยิ่งใหญ่!",
+                boss: "จักรพรรดิกบอสูร แม่กบไร้พ่าย",
+                bossEmoji: "👑🐸",
+                questions: [
+                    { q: "คำว่า 'ประสิทธิภาพ' พยางค์ใดสะกดในแม่กบ?", choices: ["ภาพ", "ประ", "สิทธิ", "ภาพ และ ประ"], ans: 0, exp: "'ภาพ' สะกดด้วย พ อยู่ในแม่กบ" },
+                    { q: "คำในข้อใดเขียน สะกดผิด?", choices: ["เคารภ", "ยีราฟ", "สรุป", "โชคลาภ"], ans: 0, exp: "ที่ถูกต้องคือ 'เคารพ' สะกดด้วย พ" },
+                    { q: "คำในข้อใดเขียน ถูกต้อง ทุกคำ?", choices: ["สุภาพ - รูปภาพ - บาป", "สุภาภ - รูปภาพ - บาป", "สุภาพ - รูปภาบ - บาป", "สุภาพ - รูปภาพ - บาบ"], ans: 0, exp: "สุภาพ (พ), รูปภาพ (ป, พ), บาป (ป) เขียนถูกต้องทั้งหมด" },
+                    { q: "สุภาษิต 'คนโลภมักลาภหาย' คำว่า โลภ และ ลาภ อยู่ในแม่ใด?", choices: ["แม่กบ (ไม่ตรงมาตรา ภ)", "แม่กด", "แม่กน", "แม่กม"], ans: 0, exp: "ทั้ง โลภ และ ลาภ สะกดด้วย ภ อยู่ในแม่กบ" },
+                    { q: "คำว่า 'อพยพ' มีพยางค์ที่อยู่ในแม่กบกี่พยางค์?", choices: ["1 พยางค์ (ยพ)", "2 พยางค์", "3 พยางค์", "0 พยางค์"], ans: 0, exp: "พยางค์ ยพ สะกดด้วย พ อยู่ในแม่กบ" },
+                    { q: "ประโยคใดมีทั้งคำแม่กบตรงมาตรา และ ไม่ตรงมาตรา?", choices: ["เขาชอบถ่ายภาพสัตว์", "เขากินตับไก่พับกระดาษ", "เขาเคารพและทำบาป", "เขาวาดรูปยีราฟ"], ans: 0, exp: "'ชอบ' (ตรงมาตรา บ) และ 'ภาพ' (ไม่ตรงมาตรา พ)" },
+                    { q: "คำว่า 'กรุงเทพมหานคร' มีคำแม่กบหรือไม่?", choices: ["มี 1 คำ (เทพ)", "ไม่มีเลย", "มี 2 คำ", "มี 3 คำ"], ans: 0, exp: "'เทพ' สะกดด้วย พ อยู่ในแม่กบ" },
+                    { q: "คำว่า 'บุฟเฟต์' พยางค์ใดสะกดด้วยแม่กบ?", choices: ["บุฟ (ฟ)", "เฟต์", "ทั้งสองพยางค์", "ไม่มี"], ans: 0, exp: "'บุฟ' สะกดด้วย ฟ อยู่ในแม่กบ" },
+                    { q: "ชุดคำในข้อใดอ่านออกเสียงเป็นแม่กบ ทั้งหมด?", choices: ["กะพริบ, บาป, ภาพ, กราฟ, ลาภ", "กะพริบ, กาด, ภาพ, กราฟ, ลาภ", "กะพริบ, บาป, ยาด, กราฟ, ลาภ", "กะพริบ, บาป, ภาพ, กราฟ, ลาด"], ans: 0, exp: "กะพริบ(บ), บาป(ป), ภาพ(พ), กราฟ(ฟ), ลาภ(ภ) แม่กบทั้งหมด" },
+                    { q: "ยินดีด้วย! หัวใจสำคัญที่สุดของแม่กบ คืออะไร?", choices: ["ออกเสียงตัวสะกดเป็น /บ/", "ออกเสียงตัวสะกดเป็น /ก/", "ออกเสียงตัวสะกดเป็น /ด/", "ออกเสียงตัวสะกดเป็น /น/"], ans: 0, exp: "แม่กบไม่ว่าจะสะกดด้วย บ, ป, พ, ฟ, ภ จะออกเสียงเป็น /บ/ ทั้งหมด!" }
+                ]
+            }
+        ];
+
+        /* -------------------------------------------------------------
+           GAME STATE MANAGEMENT VARIABLES
+           ------------------------------------------------------------- */
+        let currentStageIndex = 0;
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let stageCorrectCount = 0;
+        let catHp = 100;
+        let enemyHp = 100;
+        let cannonPercent = 0;
+        let isAnswerLocked = false;
+
+        const CAT_EMOJIS = ["🐱", "😸", "😼", "🙀", "😹"];
+
+        // DOM Elements
+        const stageTitleEl = document.getElementById('stage-title');
+        const scoreTextEl = document.getElementById('score-text');
+        const catHpTextEl = document.getElementById('cat-hp-text');
+        const catHpBarEl = document.getElementById('cat-hp-bar');
+        const enemyHpTextEl = document.getElementById('enemy-hp-text');
+        const enemyHpBarEl = document.getElementById('enemy-hp-bar');
+        const bossNameEl = document.getElementById('boss-name');
+        const bossEmojiEl = document.getElementById('enemy-boss');
+        const bossLabelEl = document.getElementById('boss-label');
+        const cannonPercentEl = document.getElementById('cannon-percent');
+        const cannonBeamEl = document.getElementById('cannon-beam');
+        const catArmyContainer = document.getElementById('cat-army-container');
+        
+        const currentQNumEl = document.getElementById('current-q-num');
+        const stageBadgeEl = document.getElementById('stage-badge');
+        const progressDotsEl = document.getElementById('progress-dots');
+        const questionTextEl = document.getElementById('question-text');
+        const choicesContainer = document.getElementById('choices-container');
+        const choiceBtns = document.querySelectorAll('.choice-btn');
+        const feedbackBadgeEl = document.getElementById('feedback-badge');
+        
+        const explanationBarEl = document.getElementById('explanation-bar');
+        const explanationTextEl = document.getElementById('explanation-text');
+        const btnNextQ = document.getElementById('btn-next-q');
+
+        // Modals
+        const modalReview = document.getElementById('modal-review');
+        const modalStage = document.getElementById('modal-stage');
+        const modalResult = document.getElementById('modal-result');
+
+        // Initialize Game
+        window.addEventListener('load', () => {
+            initStageSelectModal();
+            loadStage(0);
+
+            // Button Event Listeners
+            document.getElementById('btn-review').addEventListener('click', () => modalReview.classList.remove('hidden'));
+            document.getElementById('close-review').addEventListener('click', () => modalReview.classList.add('hidden'));
+            document.getElementById('btn-start-review-game').addEventListener('click', () => modalReview.classList.add('hidden'));
+
+            document.getElementById('btn-stage-select').addEventListener('click', () => modalStage.classList.remove('hidden'));
+            document.getElementById('close-stage').addEventListener('click', () => modalStage.classList.add('hidden'));
+
+            btnNextQ.addEventListener('click', nextQuestion);
+            document.getElementById('btn-retry-stage').addEventListener('click', () => {
+                modalResult.classList.add('hidden');
+                loadStage(currentStageIndex);
+            });
+            document.getElementById('btn-next-stage').addEventListener('click', () => {
+                modalResult.classList.add('hidden');
+                if (currentStageIndex < STAGES_DATA.length - 1) {
+                    loadStage(currentStageIndex + 1);
+                } else {
+                    loadStage(0);
+                }
+            });
+        });
+
+        // Generate Stage Buttons in Modal
+        function initStageSelectModal() {
+            const stageListContainer = document.getElementById('stage-list-container');
+            stageListContainer.innerHTML = '';
+
+            STAGES_DATA.forEach((stg, idx) => {
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left bg-white hover:bg-amber-100 p-3 rounded-xl bc-border-sm bc-btn flex items-center justify-between transition`;
+                btn.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <span class="text-3xl">${stg.bossEmoji}</span>
+                        <div>
+                            <div class="font-extrabold text-slate-900 text-sm">${stg.title}</div>
+                            <div class="text-xs text-slate-500 font-bold">${stg.subtitle}</div>
+                        </div>
+                    </div>
+                    <span class="bg-amber-300 text-amber-900 text-xs font-black px-2.5 py-1 rounded-lg border border-black">
+                        เล่น
+                    </span>
+                `;
+                btn.addEventListener('click', () => {
+                    modalStage.classList.add('hidden');
+                    loadStage(idx);
+                });
+                stageListContainer.appendChild(btn);
+            });
+        }
+
+        function loadStage(stageIdx) {
+            currentStageIndex = stageIdx;
+            currentQuestionIndex = 0;
+            stageCorrectCount = 0;
+            catHp = 100;
+            enemyHp = 100;
+            cannonPercent = 0;
+
+            const stg = STAGES_DATA[currentStageIndex];
+            stageTitleEl.innerText = stg.title;
+            bossNameEl.innerText = stg.boss;
+            bossEmojiEl.innerText = stg.bossEmoji;
+            bossLabelEl.innerText = `บอส ด่าน ${stg.id}`;
+
+            updateBattleUI();
+            catArmyContainer.innerHTML = '';
+            
+            // Build progress dots
+            progressDotsEl.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const dot = document.createElement('div');
+                dot.className = `w-2.5 h-2.5 rounded-full bg-slate-300 border border-slate-600`;
+                dot.id = `dot-${i}`;
+                progressDotsEl.appendChild(dot);
+            }
+
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            isAnswerLocked = false;
+            explanationBarEl.classList.add('hidden');
+            feedbackBadgeEl.classList.add('hidden');
+
+            const stg = STAGES_DATA[currentStageIndex];
+            const qData = stg.questions[currentQuestionIndex];
+
+            currentQNumEl.innerText = currentQuestionIndex + 1;
+            
+            // Badge text depending on stage
+            if (currentStageIndex <= 1) {
+                stageBadgeEl.innerText = "ตรงมาตรา (บ)";
+                stageBadgeEl.className = "text-[11px] font-bold text-white bg-emerald-600 px-2 py-0.5 rounded-md bc-border-sm";
+            } else if (currentStageIndex <= 3) {
+                stageBadgeEl.innerText = "ไม่ตรงมาตรา";
+                stageBadgeEl.className = "text-[11px] font-bold text-white bg-amber-600 px-2 py-0.5 rounded-md bc-border-sm";
+            } else {
+                stageBadgeEl.innerText = "ศึกแม่กบรวบยอด";
+                stageBadgeEl.className = "text-[11px] font-bold text-white bg-purple-600 px-2 py-0.5 rounded-md bc-border-sm";
+            }
+
+            questionTextEl.innerText = qData.q;
+
+            // Update Choice Buttons
+            const labels = ["ก", "ข", "ค", "ง"];
+            choiceBtns.forEach((btn, idx) => {
+                btn.className = "choice-btn bg-white hover:bg-amber-100 active:bg-amber-200 text-slate-800 font-bold text-sm sm:text-base py-2 px-3 rounded-xl bc-border bc-btn flex items-center justify-start space-x-2";
+                btn.onclick = () => handleAnswer(idx);
+                
+                const labelSpan = btn.querySelector('span:first-child');
+                labelSpan.innerText = labels[idx];
+                
+                const textSpan = btn.querySelector('.choice-text');
+                textSpan.innerText = qData.choices[idx];
+            });
+
+            // Highlight progress dot
+            document.querySelectorAll('#progress-dots > div').forEach((d, idx) => {
+                if (idx < currentQuestionIndex) {
+                    // already answered
+                } else if (idx === currentQuestionIndex) {
+                    d.className = "w-2.5 h-2.5 rounded-full bg-amber-400 border border-black scale-125 transition";
+                } else {
+                    d.className = "w-2.5 h-2.5 rounded-full bg-slate-300 border border-slate-600";
+                }
+            });
+        }
+
+        function handleAnswer(selectedIndex) {
+            if (isAnswerLocked) return;
+            isAnswerLocked = true;
+
+            const stg = STAGES_DATA[currentStageIndex];
+            const qData = stg.questions[currentQuestionIndex];
+            const isCorrect = (selectedIndex === qData.ans);
+
+            const dot = document.getElementById(`dot-${currentQuestionIndex}`);
+
+            if (isCorrect) {
+                // Correct Answer
+                stageCorrectCount++;
+                score += 20;
+                scoreTextEl.innerText = score;
+                enemyHp = Math.max(0, enemyHp - 10);
+                cannonPercent = Math.min(100, cannonPercent + 25);
+
+                if (dot) dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 border border-black";
+
+                // Highlight selected btn green
+                choiceBtns[selectedIndex].className = "choice-btn bg-emerald-400 text-slate-900 font-extrabold text-sm sm:text-base py-2 px-3 rounded-xl bc-border flex items-center justify-start space-x-2";
+
+                // Feedback
+                feedbackBadgeEl.innerText = "✨ ถูกต้อง! ปล่อยแมวจบศึก! +20 อาหารแมว";
+                feedbackBadgeEl.className = "absolute -bottom-3 bg-emerald-500 text-white font-black text-xs px-3 py-1 rounded-full bc-border-sm shadow-md animate-bounce";
+                feedbackBadgeEl.classList.remove('hidden');
+
+                playCorrectSound();
+                spawnCat();
+
+                // Check Cannon Fire
+                if (cannonPercent >= 100) {
+                    triggerCatCannon();
+                }
+
+            } else {
+                // Incorrect Answer
+                catHp = Math.max(0, catHp - 10);
+                if (dot) dot.className = "w-2.5 h-2.5 rounded-full bg-red-500 border border-black";
+
+                // Highlight chosen red, correct green
+                choiceBtns[selectedIndex].className = "choice-btn bg-red-400 text-white font-extrabold text-sm sm:text-base py-2 px-3 rounded-xl bc-border flex items-center justify-start space-x-2 animate-shake";
+                choiceBtns[qData.ans].className = "choice-btn bg-emerald-300 text-slate-900 font-extrabold text-sm sm:text-base py-2 px-3 rounded-xl bc-border flex items-center justify-start space-x-2";
+
+                // Feedback
+                feedbackBadgeEl.innerText = "❌ ยังไม่ถูกต้อง! บอสโจมตีฐานแมว";
+                feedbackBadgeEl.className = "absolute -bottom-3 bg-red-500 text-white font-black text-xs px-3 py-1 rounded-full bc-border-sm shadow-md";
+                feedbackBadgeEl.classList.remove('hidden');
+
+                playWrongSound();
+
+                // Boss attack animation
+                bossEmojiEl.classList.add('animate-shake');
+                setTimeout(() => bossEmojiEl.classList.remove('animate-shake'), 400);
+            }
+
+            updateBattleUI();
+
+            // Show explanation
+            explanationTextEl.innerText = `เฉลย: ${qData.exp}`;
+            explanationBarEl.classList.remove('hidden');
+        }
+
+        function spawnCat() {
+            const cat = document.createElement('div');
+            const randomCat = CAT_EMOJIS[Math.floor(Math.random() * CAT_EMOJIS.length)];
+            cat.innerText = randomCat;
+            cat.className = "text-2xl sm:text-3xl animate-cat-walk absolute left-0 bottom-0 transition-all duration-[1200ms] ease-linear";
+            catArmyContainer.appendChild(cat);
+
+            // Animate Cat marching towards boss
+            setTimeout(() => {
+                cat.style.left = "80%";
+            }, 50);
+
+            // Cat disappears after hitting boss & triggers attack sound
+            setTimeout(() => {
+                cat.remove();
+                playAttackSound();
+                bossEmojiEl.classList.add('animate-shake');
+                setTimeout(() => bossEmojiEl.classList.remove('animate-shake'), 300);
+            }, 1250);
+        }
+
+        function triggerCatCannon() {
+            cannonPercent = 0;
+            cannonPercentEl.innerText = "0%";
+            
+            // Beam laser animation
+            cannonBeamEl.classList.remove('hidden');
+            cannonBeamEl.style.animation = "laserBeam 0.6s forwards";
+
+            playCannonSound();
+
+            setTimeout(() => {
+                cannonBeamEl.classList.add('hidden');
+                cannonBeamEl.style.animation = "";
+                enemyHp = Math.max(0, enemyHp - 15);
+                updateBattleUI();
+            }, 600);
+        }
+
+        function updateBattleUI() {
+            catHpTextEl.innerText = `${catHp}%`;
+            catHpBarEl.style.width = `${catHp}%`;
+
+            enemyHpTextEl.innerText = `${enemyHp}%`;
+            enemyHpBarEl.style.width = `${enemyHp}%`;
+
+            cannonPercentEl.innerText = `${cannonPercent}%`;
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < 10) {
+                renderQuestion();
+            } else {
+                showStageResult();
+            }
+        }
+
+        function showStageResult() {
+            const stg = STAGES_DATA[currentStageIndex];
+            const accuracy = Math.round((stageCorrectCount / 10) * 100);
+
+            document.getElementById('res-score').innerText = `${stageCorrectCount} / 10 ข้อ`;
+            document.getElementById('res-coins').innerText = `+${stageCorrectCount * 20} 🍖`;
+            document.getElementById('res-accuracy').innerText = `${accuracy}%`;
+
+            const resTitle = document.getElementById('result-title');
+            const resSubtitle = document.getElementById('result-subtitle');
+            const resIcon = document.getElementById('result-icon');
+            const resStars = document.getElementById('result-stars');
+
+            if (stageCorrectCount >= 8) {
+                resIcon.innerText = "🏆";
+                resTitle.innerText = "ชัยชนะสมบูรณ์แบบ!";
+                resSubtitle.innerText = `คุณสอบผ่าน ${stg.title} อย่างยอดเยี่ยม!`;
+                resStars.innerHTML = "⭐ ⭐ ⭐";
+            } else if (stageCorrectCount >= 5) {
+                resIcon.innerText = "🐱";
+                resTitle.innerText = "ผ่านด่านสำเร็จ!";
+                resSubtitle.innerText = "กองทัพแมวเอาชนะยึดฐานได้แล้ว!";
+                resStars.innerHTML = "⭐ ⭐ ⚪";
+            } else {
+                resIcon.innerText = "😿";
+                resTitle.innerText = "พ่ายแพ้ศึกแม่กบ!";
+                resSubtitle.innerText = "ลองทบทวนคู่มือแล้วกลับมาสู้ใหม่อีกครั้ง!";
+                resStars.innerHTML = "⭐ ⚪ ⚪";
+            }
+
+            modalResult.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
